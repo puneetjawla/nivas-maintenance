@@ -1,17 +1,40 @@
 # Verification
 
-Validated during implementation:
+Checked on **17 November 2026** against application code **38c340d**.
 
-- Eight Spring Boot/MockMvc integration tests passed using an isolated H2 database.
-- A packaged Java executable was exercised over real HTTP with session cookies and CSRF tokens. Checks covered all three roles, request creation, assignment, starting work, completion, resident confirmation, reopening with a reason, visibility restrictions, notices, history, and logout.
-- Sixteen DOM interaction groups passed for the standalone demo, including the complete workflow, search/filter/sort, notices, user creation, escaping, and role checks.
-- Seven additional DOM checks verified frontend API payloads and login behavior against a mocked API, including CSRF and the absence of fallback to demo data when the API is unavailable.
-- JavaScript syntax and Docker Compose configuration passed validation.
+## Automated checks
 
-Limits:
+Maven verification passed with **9 tests, 0 failures, and 0 errors**.
+GitHub Actions passed the same suite.
 
-- Visual/browser QA was unavailable in this environment; DOM interaction checks do not validate rendered layout.
-- Docker images were not built and the PostgreSQL production profile was not exercised against a live database. Integration and live HTTP checks used H2.
-- The hosted preview is explicitly a browser-local demonstration. It does not host the Java service or share records between browsers.
+The committed tests use H2 and MockMvc. They cover authentication,
+CSRF, role and ownership restrictions, request transitions, validation,
+worker identity, notices, account creation, and startup readiness.
 
-Run `cd backend && mvn verify` to repeat the committed backend tests. Use `node scripts/build-demo.mjs` to regenerate the demo from the Java application's shared frontend files.
+The readiness test verifies HTTP 503 before the application accepts
+traffic and HTTP 200 afterward.
+
+Reproduce the checks with JDK 21 and Maven:
+
+```bash
+cd backend
+mvn clean verify
+```
+
+## Manual checks
+
+The create-to-resolution workflow was verified with local Docker and
+PostgreSQL 16, and separately on Render.
+
+In the cloud application, a resident submitted `Cloud test 001`.
+A manager assigned it, a worker completed it, and the resident confirmed
+resolution. The resolved request remained after deploying code update
+38c340d.
+
+The public homepage and `/api/health` returned HTTP 200.
+The health response reported `status: UP` and `demoAccounts: false`.
+
+## Coverage limits
+
+PostgreSQL and browser workflow checks were performed manually.
+The committed automated suite uses H2 and does not automate a browser.
