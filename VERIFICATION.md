@@ -38,3 +38,15 @@ The health response reported `status: UP` and `demoAccounts: false`.
 
 PostgreSQL and browser workflow checks were performed manually.
 The committed automated suite uses H2 and does not automate a browser.
+
+## Resident registration update
+
+The update passed **19 automated tests**: the original nine tests plus
+ten registration and approval tests. A separate PostgreSQL 16 migration
+and HTTP check preserved the original V1 test data, made existing users
+active, and verified signup, blocked pending/rejected login, manager
+approval and permission boundaries. Frontend DOM interaction checks
+covered validation, CSRF, pending messaging and approval controls.
+
+Verify the deployed registration/approval workflow after publishing this
+update. Full details are in [the registration guide](docs/REGISTRATION.md).

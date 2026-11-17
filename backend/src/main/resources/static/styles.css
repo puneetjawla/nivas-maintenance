@@ -38,3 +38,41 @@ body{font-size:13px}.sr-only{position:absolute;width:1px;height:1px;padding:0;ma
 @media(max-width:600px){.heading-actions{flex-wrap:wrap;gap:6px}.welcome-banner .welcome-art{display:none}.welcome-banner p{font-size:11px}.request-title{font-size:11px}.request-meta{font-size:9px}.request-assignee,.row-chevron{display:none!important}.request-row{gap:9px}.request-right{min-width:92px}.page-heading{flex-wrap:wrap}.heading-actions{width:100%;justify-content:flex-start}.stat-label{font-size:10px}.stat-footer{font-size:9px}.status-badge{font-size:8px}.toolbar>.search-input{min-width:100%;max-width:100%}.list-footer>span{display:none}}
 
 .help-download-actions{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+
+/* Resident registration and manager approval. */
+.auth-switch{display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;margin-top:23px;padding-top:20px;border-top:1px solid var(--line)}
+.auth-switch>span{color:#738476;font-size:11px}
+.auth-link{display:inline-flex;align-items:center;justify-content:center;gap:5px;padding:4px 0;border:0;background:transparent;color:var(--primary);font-size:12px;font-weight:600;line-height:1.6}
+.auth-link:hover{text-decoration:underline}.auth-link .icon{width:13px;height:13px}
+.auth-support{font-size:10px!important;line-height:1.8!important;color:#738476!important;margin:18px 0 0!important;text-align:center}
+.auth-back{display:inline-flex;align-items:center;gap:4px;margin:0 0 24px;padding:0;border:0;background:transparent;color:#637c6b;font-size:11px;line-height:1.6}
+.auth-back:hover{color:var(--primary)}.auth-back .icon{width:13px;height:13px}
+.registration-layout{padding-top:22px;padding-bottom:22px}
+.registration-card{width:500px}.registration-card .login-mark{margin-bottom:18px}
+.registration-card h1{font-size:27px;letter-spacing:-.8px;margin-top:8px}.registration-card>p:not(.auth-support){margin-bottom:18px;color:#6a826e;font-size:12px}
+.registration-card .form-grid{grid-template-columns:1.4fr .8fr;gap:15px;margin-bottom:18px}
+.registration-card .form-field{gap:6px}.registration-card .form-input{font-size:12px;min-height:40px}
+.registration-card .form-field label{font-size:11px}.registration-card .form-field small{font-size:10px;color:#768b77}
+.registration-card .field-error,.login-card .field-error{font-size:11px;color:#ae4f42;line-height:1.7}
+.registration-guidance{display:flex;gap:10px;align-items:flex-start;padding:13px 14px;margin:0 0 22px;border:1px solid #e3ece0;background:#f5f9f1;border-radius:8px;color:#6e8563}
+.registration-guidance .icon{width:16px;height:16px;margin-top:2px;flex-shrink:0;color:#7e9a6e}
+.registration-guidance p{font-size:11px;line-height:1.75;margin:0;color:#647e58}
+.auth-notice{display:flex;align-items:flex-start;gap:9px;background:#edf7ef;border:1px solid #d7e9da;border-radius:8px;padding:13px 14px;margin:0 0 22px;color:#34774c}
+.auth-notice .icon{width:17px;height:17px;margin-top:1px;flex-shrink:0}
+.auth-notice p{font-size:11px;line-height:1.75;margin:0;color:#3f7551}
+.approval-summary{display:flex;align-items:center;gap:13px;padding:18px 21px;border:1px solid #e0eadc;border-radius:10px;background:#eef5ea;margin:0 0 22px}
+.approval-summary-icon{display:flex;align-items:center;justify-content:center;width:38px;height:38px;flex-shrink:0;background:#e1edd9;border-radius:9px;color:#729462}
+.approval-summary-icon .icon{height:20px;width:20px}
+.approval-summary strong{display:block;font-family:var(--heading);font-size:13px;font-weight:650;color:#426b3e;letter-spacing:-.15px;line-height:1.6}
+.approval-summary p{font-size:11px;line-height:1.7;color:#728b67;margin:4px 0 0}
+.account-status{display:inline-flex;align-items:center;justify-content:center;gap:5px;border:1px solid #dcebdc;border-radius:5px;padding:4px 7px;background:#edf7ed;color:#35794d;white-space:nowrap;font-size:10px;font-weight:500;line-height:1.5}
+.account-status>span{height:4px;width:4px;border-radius:50%;background:currentColor;flex-shrink:0}
+.account-status[data-account-status="pending"]{border-color:#eee1c7;background:#fff7e7;color:#946b25}
+.account-status[data-account-status="rejected"]{border-color:#efdad4;background:#fbefec;color:#ab5b50}
+.resident-actions{display:flex;gap:7px;align-items:center}.resident-actions .btn-sm{font-size:10px;min-height:29px;padding:6px 9px}
+.resident-actions .approval-reject{color:#a45c51;border-color:#e8d7d0;background:#fff}
+.resident-actions .approval-reject:hover{background:#fcf2ee}
+.approval-error{font-size:11px;color:#ac5145;padding:0 22px;margin:0 0 13px;line-height:1.7}
+.approval-error:empty{display:none}.directory-note{align-items:flex-start;line-height:1.8;text-align:center}.directory-note .icon{margin-top:2px;flex-shrink:0}
+@media(max-width:760px){.registration-card{padding:28px}.registration-layout{padding:8px 0}.registration-card h1{font-size:25px}.registration-guidance{padding:12px}.approval-summary{padding:16px 18px;align-items:flex-start}.approval-summary strong{font-size:12px}.approval-summary p{font-size:10px}.resident-actions .btn-sm{font-size:9px}.account-status{font-size:9px}.auth-support{font-size:10px!important}}
+@media(max-width:480px){.registration-card{padding:23px}.registration-card h1{font-size:23px}.registration-card .form-grid{grid-template-columns:1fr;gap:16px}.registration-card .form-input{min-height:41px;font-size:13px}.registration-card .form-field label{font-size:11px}.registration-card .auth-back{margin-bottom:21px}.registration-card .login-mark{margin-bottom:16px}.registration-guidance p{font-size:10px}.auth-notice p{font-size:10px}.auth-switch{margin-top:22px}.auth-link{font-size:11px}.approval-summary{gap:10px;padding:15px}.approval-summary-icon{width:31px;height:31px}.approval-summary-icon .icon{height:17px;width:17px}.approval-summary strong{font-size:11px}.approval-summary p{font-size:10px}.directory-note{font-size:9px;margin-top:18px}.approval-error{padding-left:16px;padding-right:16px;font-size:10px}}

@@ -20,6 +20,6 @@ class ProductionBootstrap implements ApplicationRunner {
         if(users.count()>0) return;
         if(!email.matches("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$") || password.length()<12 || password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72)
             throw new IllegalStateException("An empty production database requires NIVAS_MANAGER_EMAIL and NIVAS_MANAGER_PASSWORD (12–72 characters).");
-        users.save(new AppUser(name,email.trim().toLowerCase(),passwords.encode(password),Role.MANAGER,null,null));
+        users.save(new AppUser(name,email.trim().toLowerCase(java.util.Locale.ROOT),passwords.encode(password),Role.MANAGER,null,null));
     }
 }

@@ -37,6 +37,15 @@ class ApiController {
     }
     @GetMapping("/csrf") Map<String,String> csrf(CsrfToken token) { return Map.of("token",token.getToken(),"headerName",token.getHeaderName()); }
     @GetMapping("/me") UserView me(Authentication auth) { return UserView.from(service.person(auth.getName())); }
+    @PostMapping("/auth/register") @ResponseStatus(HttpStatus.CREATED) @Transactional
+    Map<String,String> register(@Valid @RequestBody RegisterResident input) {
+        validatePasswordBytes(input.password());
+        if(users.findByEmailIgnoreCase(input.email()).isPresent()) throw new ResponseStatusException(HttpStatus.CONFLICT,"An account already uses this email.");
+        AppUser resident=new AppUser(input.name(),input.email(),passwords.encode(input.password()),Role.RESIDENT,input.room(),null);
+        resident.accountStatus=AccountStatus.PENDING;
+        users.saveAndFlush(resident);
+        return Map.of("message","Registration submitted. Your manager must approve your account before you can sign in.","accountStatus","PENDING");
+    }
     @GetMapping("/requests") List<RequestView> requests(Authentication auth) { return service.list(auth.getName()); }
     @GetMapping("/requests/{id}") RequestView request(@PathVariable Long id,Authentication auth) { return service.get(id,auth.getName()); }
     @PostMapping("/requests") @ResponseStatus(HttpStatus.CREATED)
@@ -50,10 +59,23 @@ class ApiController {
     @PostMapping("/users") @ResponseStatus(HttpStatus.CREATED) @Transactional
     UserView addPerson(@Valid @RequestBody NewUser input,Authentication auth) {
         service.require(service.person(auth.getName()).getRole()==Role.MANAGER,"Only managers can add people.");
-        if(input.password().getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72)
-            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password must fit within 72 UTF-8 bytes.");
-        if(users.findByEmailIgnoreCase(input.email().trim()).isPresent()) throw new ResponseStatusException(HttpStatus.CONFLICT,"An account already uses this email.");
-        return UserView.from(users.save(new AppUser(input.name().trim(),input.email().trim().toLowerCase(),passwords.encode(input.password()),input.role(),input.room(),input.specialty())));
+        validatePasswordBytes(input.password());
+        if(users.findByEmailIgnoreCase(input.email()).isPresent()) throw new ResponseStatusException(HttpStatus.CONFLICT,"An account already uses this email.");
+        return UserView.from(users.saveAndFlush(new AppUser(input.name(),input.email(),passwords.encode(input.password()),input.role(),input.room(),input.specialty())));
+    }
+    @PatchMapping("/users/{id}/approval") @Transactional
+    UserView approvePerson(@PathVariable Long id,@Valid @RequestBody Approval input,Authentication auth) {
+        service.require(service.person(auth.getName()).getRole()==Role.MANAGER,"Only managers can approve resident accounts.");
+        AppUser resident=users.findByIdForApproval(id).orElseThrow(() -> new ResponseStatusException(HttpStatus.NOT_FOUND,"Resident account not found."));
+        if(resident.getRole()!=Role.RESIDENT) throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Only resident accounts can be reviewed.");
+        if(input.decision()==ApprovalDecision.APPROVE) {
+            if(resident.getAccountStatus()==AccountStatus.ACTIVE) throw new ResponseStatusException(HttpStatus.CONFLICT,"This resident account is already active.");
+            resident.accountStatus=AccountStatus.ACTIVE;
+        } else {
+            if(resident.getAccountStatus()!=AccountStatus.PENDING) throw new ResponseStatusException(HttpStatus.CONFLICT,"Only pending resident accounts can be rejected.");
+            resident.accountStatus=AccountStatus.REJECTED;
+        }
+        return UserView.from(users.saveAndFlush(resident));
     }
     @GetMapping("/notices") List<NoticeView> notices() { return notices.findAllByOrderByDateDesc().stream().map(NoticeView::from).toList(); }
     @PostMapping("/notices") @ResponseStatus(HttpStatus.CREATED)
@@ -63,5 +85,9 @@ class ApiController {
         Notice notice=new Notice(); notice.title=input.title().trim(); notice.body=input.body().trim();
         notice.tag=input.tag().trim(); notice.author=person.getName(); notice.date=Instant.now();
         return NoticeView.from(notices.save(notice));
+    }
+    private void validatePasswordBytes(String password) {
+        if(password.getBytes(java.nio.charset.StandardCharsets.UTF_8).length>72)
+            throw new ResponseStatusException(HttpStatus.BAD_REQUEST,"Password must fit within 72 UTF-8 bytes.");
     }
 }

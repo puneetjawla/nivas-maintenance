@@ -14,6 +14,8 @@
   const ago = value => { const m = Math.max(0, (Date.now()-new Date(value))/60000); return m<1?'Just now':m<60?`${Math.floor(m)}m ago`:m<1440?`${Math.floor(m/60)}h ago`:`${Math.floor(m/1440)}d ago`; };
   const avatar = (name, i = 0, small = false) => `<span class="avatar ${small?'avatar-sm':''} avatar-color-${Math.abs(Number(i)||0)%5}" aria-label="${esc(name)}">${esc(initials(name))}</span>`;
   const badge = status => `<span class="status-badge" data-status="${esc(status.toLowerCase())}"><span></span>${esc(labels[status]||nice(status))}</span>`;
+  const accountStatus = user => user.accountStatus || 'ACTIVE';
+  const accountBadge = user => `<span class="account-status" data-account-status="${esc(accountStatus(user).toLowerCase())}"><span></span>${esc(accountStatus(user)==='PENDING'?'Pending approval':nice(accountStatus(user)))}</span>`;
   const state = {mode:'loading', page:'overview', user:null, requests:[], workers:[], users:[], notices:[], filter:'ALL', category:'ALL', search:'', sort:'newest', csrf:null, demo:null, photo:null, modalRequest:null,demoAccounts:false};
   const storageKey = 'nivas-workspace-v1';
   const demoRoleKey = 'nivas-demo-role';
@@ -73,7 +75,7 @@
     return state.requests.filter(r=>state.user.role==='MANAGER'||(state.user.role==='RESIDENT'?r.residentId===state.user.id:r.assigneeId===state.user.id));
   }
   function loadDemoRole(role) {
-    state.user=state.demo.users.find(u=>u.role===role)||state.demo.users[0];
+    state.user=state.demo.users.find(u=>u.role===role&&accountStatus(u)==='ACTIVE')||state.demo.users.find(u=>accountStatus(u)==='ACTIVE');
     state.requests=state.demo.requests;state.workers=state.demo.users.filter(u=>u.role==='WORKER');state.users=state.demo.users;state.notices=state.demo.notices;
     localStorage.setItem(demoRoleKey,state.user.role);
   }
@@ -86,7 +88,7 @@
       if(options.body && !(options.body instanceof URLSearchParams))headers['Content-Type']='application/json';
     }
     const response=await fetch(`/api${path}`,{credentials:'same-origin',...options,headers});
-    if(!response.ok){let error;try{error=await response.json();}catch{}if(response.status===401)showLogin();throw new Error(error?.message||error?.error||`Request failed (${response.status}).`);}
+    if(!response.ok){let error;try{error=await response.json();}catch{}if(response.status===401&&!['/auth/login','/auth/register'].includes(path))showLogin();throw new Error(error?.message||error?.error||`Request failed (${response.status}).`);}
     const body=await response.text();return body?JSON.parse(body):null;
   }
   async function refresh() {
@@ -95,6 +97,8 @@
     Object.assign(state,{requests,workers,notices,users});
   }
   function syncChrome() {
+    $('.main-nav').hidden=false;
+    $('#global-search').disabled=false;$('#notification-toggle').disabled=false;
     $$('.nav-item').forEach(el=>{const active=el.dataset.page===state.page;el.classList.toggle('active',active);active?el.setAttribute('aria-current','page'):el.removeAttribute('aria-current');});
     $$('[data-page="residents"]').forEach(el=>el.hidden=state.user.role!=='MANAGER');
     const role=$('#role-select');if(role){role.hidden=state.mode!=='demo';role.closest('.role-switcher').hidden=state.mode!=='demo';role.value=state.user.role;}
@@ -107,6 +111,7 @@
     const el=document.createElement('div');el.className='toast';el.dataset.type=type;el.setAttribute('role',type==='error'?'alert':'status');el.innerHTML=`${icon(type==='error'?'alert':'check')}<span>${esc(message)}</span>`;$('#toast-container').append(el);setTimeout(()=>el.remove(),4800);
   }
   function go(page) {
+    if(!state.user){showLogin();return;}
     if(page==='residents'&&state.user.role!=='MANAGER')page='overview';
     state.page=page;state.filter='ALL';state.category='ALL';state.search='';$('#global-search').value='';
     history.replaceState(null,'',`#${page}`);$('#sidebar').classList.remove('is-open');$('#mobile-menu-toggle').setAttribute('aria-expanded','false');render();window.scrollTo({top:0,behavior:'smooth'});
@@ -153,7 +158,23 @@
   }
   function residentsPage() {
     const residents=state.users.filter(u=>u.role==='RESIDENT'&&`${u.name} ${u.room} ${u.email}`.toLowerCase().includes(state.search.toLowerCase()));
-    return `${heading('The people who make it home.','A familiar face behind every room number.',`<button class="btn btn-primary" data-action="new-person" data-role="RESIDENT">${icon('plus')} Add resident</button>`)}<section class="card"><div class="card-header"><div><h2 class="card-title">Resident directory <span class="count-pill">${residents.length}</span></h2><p class="card-subtitle">Greenwood Residency · Current residents</p></div></div><div class="table-scroll"><table class="data-table"><thead><tr><th>Resident</th><th>Room</th><th>Email</th><th>Active requests</th><th>Requests</th></tr></thead><tbody>${residents.map(r=>`<tr><td><div class="person-cell">${avatar(r.name,r.id)}<strong>${esc(r.name)}</strong></div></td><td><span class="room-chip">${esc(r.room)}</span></td><td>${esc(r.email)}</td><td>${visibleRequests().filter(x=>x.residentId===r.id&&x.status!=='RESOLVED').length}</td><td><button class="btn btn-ghost btn-sm" data-resident-id="${r.id}">View requests ${icon('arrow-up-right')}</button></td></tr>`).join('')||'<tr><td colspan="5">No residents match your search.</td></tr>'}</tbody></table></div></section><p class="directory-note">${icon('users')} Resident accounts are managed by your property administrator.</p>`;
+    const pending=state.users.filter(u=>u.role==='RESIDENT'&&accountStatus(u)==='PENDING').length;
+    return `${heading('The people who make it home.','Welcome residents and review requests to join your community.',`<button class="btn btn-primary" data-action="new-person" data-role="RESIDENT">${icon('plus')} Add resident</button>`)}<section class="approval-summary" aria-label="Resident approval summary"><span class="approval-summary-icon">${icon('users')}</span><div><strong><span id="pending-approval-count">${pending}</span> ${pending===1?'resident is':'residents are'} waiting for approval</strong><p>Check each resident’s name and room before approving access to Greenwood Residency.</p></div></section><section class="card"><div class="card-header"><div><h2 class="card-title">Resident directory <span class="count-pill">${residents.length}</span></h2><p class="card-subtitle">Greenwood Residency · Residents and registration requests</p></div></div><p id="approval-error" class="field-error approval-error" role="alert"></p><div class="table-scroll"><table class="data-table"><thead><tr><th>Resident</th><th>Room</th><th>Email</th><th>Account status</th><th>Actions</th></tr></thead><tbody>${residents.map(r=>`<tr data-resident-id-row="${r.id}"><td><div class="person-cell">${avatar(r.name,r.id)}<strong>${esc(r.name)}</strong></div></td><td><span class="room-chip">${esc(r.room)}</span></td><td>${esc(r.email)}</td><td>${accountBadge(r)}</td><td><div class="resident-actions">${accountStatus(r)==='ACTIVE'?`<button class="btn btn-ghost btn-sm" data-resident-id="${r.id}">View requests ${icon('arrow-up-right')}</button>`:`<button class="btn btn-primary btn-sm" data-approval-user-id="${r.id}" data-approval-decision="APPROVE">${icon('check')} Approve</button>${accountStatus(r)==='PENDING'?`<button class="btn btn-secondary btn-sm approval-reject" data-approval-user-id="${r.id}" data-approval-decision="REJECT">Reject</button>`:''}`}</div></td></tr>`).join('')||'<tr><td colspan="5">No residents match your search.</td></tr>'}</tbody></table></div></section><p class="directory-note">${icon('users')} Residents can register themselves. Only approved accounts can sign in. Residents added by a manager are active immediately.</p>`;
+  }
+  async function updateApproval(id,decision) {
+    if(state.user?.role!=='MANAGER')throw new Error('Only property managers can review resident registrations.');
+    const user=state.users.find(u=>u.id===Number(id)&&u.role==='RESIDENT');
+    if(!user)throw new Error('Resident registration not found.');
+    if(!['APPROVE','REJECT'].includes(decision))throw new Error('Choose a valid approval decision.');
+    if(!['PENDING','REJECTED'].includes(accountStatus(user))||(decision==='REJECT'&&accountStatus(user)!=='PENDING'))throw new Error('This registration has already been reviewed. Refresh the directory to see its current status.');
+    if(state.mode==='demo'){
+      const previous=user.accountStatus;
+      user.accountStatus=decision==='APPROVE'?'ACTIVE':'REJECTED';
+      try{saveDemo();}catch(error){user.accountStatus=previous;throw error;}
+      await refresh();
+    }else state.users=await api(`/users/${id}/approval`,{method:'PATCH',body:JSON.stringify({decision})}).then(()=>api('/users'));
+    render();
+    toast(decision==='APPROVE'?`${user.name} is approved and can now sign in.`:`${user.name}’s registration was rejected.`);
   }
   function teamPage() {
     const workers=state.workers.filter(w=>`${w.name} ${w.specialty}`.toLowerCase().includes(state.search.toLowerCase()));
@@ -234,7 +255,7 @@
     try{
       if(state.mode==='demo'){
         if(state.demo.users.some(u=>u.email.toLowerCase()===data.email.trim().toLowerCase()))throw new Error('An account already uses this email.');
-        state.demo.users.push({...data,id:Math.max(...state.demo.users.map(u=>u.id))+1});try{saveDemo();}catch(error){state.demo.users.pop();throw error;}
+        state.demo.users.push({...data,accountStatus:'ACTIVE',id:Math.max(...state.demo.users.map(u=>u.id))+1});try{saveDemo();}catch(error){state.demo.users.pop();throw error;}
       }else await api('/users',{method:'POST',body:JSON.stringify(data)});
       await refresh();closeModal();render();toast(data.role==='RESIDENT'?'Your new resident has been added.':'Your new team member has been added.');
     }catch(error){$('#person-error').textContent=error.message;button.disabled=false;}
@@ -253,15 +274,51 @@
     const events=visibleRequests().flatMap(r=>(r.history||[]).map(e=>({...e,requestId:r.id,title:r.title}))).sort((a,b)=>new Date(b.createdAt)-new Date(a.createdAt)).slice(0,5);
     panel.innerHTML=`<div class="notification-heading"><strong>Latest updates</strong><span>${events.length} recent</span></div>${events.map(e=>`<button class="notification-item" data-request-id="${e.requestId}"><span class="notification-dot"></span><div><strong>${esc(e.title)}</strong><p>${esc(e.message)}</p><small>${ago(e.createdAt)}</small></div></button>`).join('')||'<p class="card-body muted">You’re all caught up.</p>'}`;panel.hidden=false;$('#notification-toggle').setAttribute('aria-expanded','true');
   }
-  function showLogin() {
-    state.user=null;
-    $('#app').innerHTML=`<div class="login-layout"><section class="card login-card"><span class="login-mark">${icon('building')}</span><span class="eyebrow">WELCOME TO NIVAS</span><h1>A little care.<br>A better home.</h1><p>Sign in to your Greenwood Residency workspace.</p><form id="login-form"><div class="form-field"><label for="login-email">Email address</label><input id="login-email" class="form-input" name="username" type="email" autocomplete="username" required placeholder="you@example.com"></div><div class="form-field"><label for="login-password">Password</label><input id="login-password" class="form-input" name="password" type="password" autocomplete="current-password" required></div><p class="field-error" id="login-error" role="alert"></p><button class="btn btn-primary login-submit" type="submit">Sign in ${icon('arrow')}</button></form><div class="login-demo"><strong>Development accounts</strong><p>manager@nivas.demo · resident@nivas.demo · worker@nivas.demo</p><p>Password: <code>NivasDemo123!</code></p><small>Sample accounts are disabled in the production profile.</small></div></section></div>`;
-    $('#role-select').hidden=true;$('#role-select').closest('.role-switcher').hidden=true;$('#sidebar-user').innerHTML='<span class="muted">Sign in to your workspace</span>';$('#workspace-label').textContent='Spring Boot workspace';
-    const demoInfo=$('.login-demo');if(demoInfo&&!state.demoAccounts)demoInfo.innerHTML='<p>Ask your property manager for your sign-in details.</p>';
+  function signedOutWorkspace(view) {
+    state.user=null;state.requests=[];state.users=[];state.workers=[];state.notices=[];state.search='';
+    $$('#registration-form input[type="password"], #login-form input[type="password"]').forEach(input=>input.value='');
+    $('#modal-root').replaceChildren();document.body.classList.remove('modal-open');
+    $('#notification-panel').hidden=true;$('#notification-panel').replaceChildren();$('#notification-toggle').disabled=true;$('#notification-toggle').setAttribute('aria-expanded','false');
+    $('.main-nav').hidden=true;$('#global-search').value='';$('#global-search').disabled=true;
+    $('#role-select').hidden=true;$('#role-select').closest('.role-switcher').hidden=true;
+    $('#sidebar-user').innerHTML='<span class="muted">Sign in to your workspace</span>';$('#workspace-label').textContent='Spring Boot workspace';
+    $('#request-nav-count').textContent='';$('#breadcrumb-current').textContent=view==='register'?'Resident registration':'Sign in';
+  }
+  function showLogin({email='',notice=''}={}) {
+    signedOutWorkspace('login');
+    $('#app').innerHTML=`<div class="login-layout"><section class="card login-card"><span class="login-mark">${icon('building')}</span><span class="eyebrow">WELCOME TO NIVAS</span><h1>A little care.<br>A better home.</h1><p>Sign in to your Greenwood Residency workspace.</p>${notice?`<div id="registration-success" class="auth-notice" role="status">${icon('check-circle')}<p>${esc(notice)}</p></div>`:''}<form id="login-form"><div class="form-field"><label for="login-email">Email address</label><input id="login-email" class="form-input" name="username" type="email" autocomplete="username" required placeholder="you@example.com" value="${esc(email)}"></div><div class="form-field"><label for="login-password">Password</label><input id="login-password" class="form-input" name="password" type="password" autocomplete="current-password" required></div><p class="field-error" id="login-error" role="alert"></p><button class="btn btn-primary login-submit" type="submit">Sign in ${icon('arrow')}</button></form><div class="auth-switch"><span>New to Greenwood Residency?</span><button class="auth-link" data-action="show-register" type="button">Register as a resident ${icon('arrow-up-right')}</button></div>${state.demoAccounts?'<div class="login-demo"><strong>Development accounts</strong><p>manager@nivas.demo · resident@nivas.demo · worker@nivas.demo</p><p>Password: <code>NivasDemo123!</code></p><small>Sample accounts are disabled in the production profile.</small></div>':'<p class="auth-support">Residents can register here. For a manager or maintenance worker account, contact your property manager.</p>'}</section></div>`;
+  }
+  function showRegistration() {
+    if(state.mode!=='api'){toast('Resident registration is available in the connected Spring Boot workspace.','error');return;}
+    signedOutWorkspace('register');
+    $('#app').innerHTML=`<div class="login-layout registration-layout"><section class="card login-card registration-card"><button type="button" class="auth-back" data-action="show-login">${icon('chevron-left')} Back to sign in</button><span class="login-mark">${icon('building')}</span><span class="eyebrow">MAKE YOURSELF AT HOME</span><h1>Join your community.</h1><p>Create your resident account for Greenwood Residency.</p><div class="registration-guidance">${icon('clock')}<p>Your property manager will review your name and room. You can sign in after your registration is approved.</p></div><form id="registration-form"><div class="form-field"><label for="register-name">Full name</label><input id="register-name" name="name" class="form-input" autocomplete="name" required maxlength="100" placeholder="Your full name"></div><div class="form-grid"><div class="form-field"><label for="register-email">Email address</label><input id="register-email" name="email" class="form-input" type="email" autocomplete="email" required maxlength="255" placeholder="you@example.com"></div><div class="form-field"><label for="register-room">Room number</label><input id="register-room" name="room" class="form-input" required maxlength="100" placeholder="e.g. B-204" autocomplete="off"></div></div><div class="form-field"><label for="register-password">Password</label><input id="register-password" name="password" class="form-input" type="password" autocomplete="new-password" required minlength="12" maxlength="72" aria-describedby="register-password-hint"><small id="register-password-hint">Use 12–72 characters.</small></div><div class="form-field"><label for="register-confirm-password">Confirm password</label><input id="register-confirm-password" name="confirmPassword" class="form-input" type="password" autocomplete="new-password" required minlength="12" maxlength="72"></div><p id="registration-error" class="field-error" role="alert"></p><button class="btn btn-primary login-submit" type="submit">Submit registration ${icon('arrow')}</button></form><p class="auth-support">Registration creates a resident account. Your property manager approves access before you can enter the workspace.</p></section></div>`;
+    $('#register-name').focus();
+  }
+  async function registerResident(form) {
+    if(state.mode!=='api')return;
+    const button=$('button[type="submit"]',form),errorElement=$('#registration-error');
+    errorElement.textContent='';
+    const fields=new FormData(form),password=String(fields.get('password')||''),confirmation=String(fields.get('confirmPassword')||'');
+    try{
+      if(!form.reportValidity())return;
+      if(password.length<12||password.length>72)throw new Error('Choose a password with 12–72 characters.');
+      if(new TextEncoder().encode(password).length>72)throw new Error('This password is too long to save securely. Please shorten it; emoji and some other characters use more space.');
+      if(password!==confirmation){$('#register-confirm-password').focus();throw new Error('Your passwords do not match. Enter the same password in both fields.');}
+      const data={name:String(fields.get('name')||'').trim(),email:String(fields.get('email')||'').trim().toLowerCase(),room:String(fields.get('room')||'').trim(),password};
+      if(!data.name||!data.room)throw new Error('Enter your full name and room number.');
+      button.disabled=true;button.textContent='Submitting registration…';
+      await api('/auth/register',{method:'POST',body:JSON.stringify(data)});
+      form.reset();
+      showLogin({email:data.email,notice:'Registration submitted. Your property manager must approve your account before you can sign in.'});
+      $('#login-password').focus();
+    }catch(error){
+      if(errorElement.isConnected)errorElement.textContent=error.message;
+      button.disabled=false;button.innerHTML=`Submit registration ${icon('arrow')}`;
+    }
   }
   async function login(form) {
     const btn=$('button[type=submit]',form);btn.disabled=true;
-    try{state.csrf=await api('/csrf');await api('/auth/login',{method:'POST',body:new URLSearchParams(new FormData(form))});state.csrf=null;state.user=await api('/me');state.page='overview';state.search='';await refresh();render();toast(`Welcome home, ${state.user.name.split(' ')[0]}.`);}catch(e){const target=$('#login-error');if(target)target.textContent=e.message;btn.disabled=false;}
+    try{state.csrf=await api('/csrf');await api('/auth/login',{method:'POST',body:new URLSearchParams(new FormData(form))});state.csrf=null;const user=await api('/me');if(accountStatus(user)!=='ACTIVE'){showLogin({email:user.email});throw new Error('This account is not approved for access. Please contact your property manager.');}state.user=user;state.page='overview';state.search='';await refresh();render();toast(`Welcome home, ${state.user.name.split(' ')[0]}.`);}catch(e){const target=$('#login-error');if(target)target.textContent=e.message;btn.disabled=false;}
   }
   async function init() {
     if($('meta[name="nivas-mode"]')?.content==='demo')state.mode='demo';
@@ -273,7 +330,7 @@
     if(state.mode!=='api'){
       state.mode='demo';try{const stored=JSON.parse(localStorage.getItem(storageKey));state.demo=stored?.users?.length&&stored?.requests?stored:seedDemo();}catch{state.demo=seedDemo();}
       let role='MANAGER';try{role=localStorage.getItem(demoRoleKey)||role;}catch{}loadDemoRole(role);
-    }else{try{state.user=await api('/me');await refresh();}catch{showLogin();return;}}
+    }else{try{const user=await api('/me');if(accountStatus(user)!=='ACTIVE'){showLogin({email:user.email});return;}state.user=user;await refresh();}catch{showLogin();return;}}
     const requested=location.hash.slice(1);if(['overview','requests','residents','team','notices'].includes(requested))state.page=requested;
     if(state.page==='residents'&&state.user.role!=='MANAGER')state.page='overview';render();
   }
@@ -289,9 +346,16 @@
       if(target.dataset.statFilter){go('requests');state.filter=target.dataset.statFilter;render();return;}
       if(target.dataset.workerId){const worker=state.workers.find(w=>w.id===Number(target.dataset.workerId));go('requests');state.search=worker?.name||'';$('#global-search').value=state.search;render();return;}
       if(target.dataset.residentId){const resident=state.users.find(u=>u.id===Number(target.dataset.residentId));go('requests');state.search=resident?.name||'';$('#global-search').value=state.search;render();return;}
+      if(target.dataset.approvalUserId){
+        const controls=$$(`[data-approval-user-id="${target.dataset.approvalUserId}"]`),errorElement=$('#approval-error');
+        controls.forEach(button=>button.disabled=true);if(errorElement)errorElement.textContent='';
+        try{await updateApproval(target.dataset.approvalUserId,target.dataset.approvalDecision);}catch(error){controls.forEach(button=>button.disabled=false);if(errorElement?.isConnected)errorElement.textContent=error.message;throw error;}return;
+      }
       if(target.dataset.noticeId){const n=state.notices.find(n=>n.id===Number(target.dataset.noticeId));modal(esc(n.title),`<span class="notice-tag">${esc(n.tag)}</span><p class="notice-modal-body">${esc(n.body)}</p><p class="muted">Posted by ${esc(n.author)} · ${date(n.date,{year:'numeric'})}</p>`,`<button class="btn btn-secondary" data-action="close-modal">Close</button>`);return;}
       if(target.dataset.requestAction){target.disabled=true;try{await updateRequest(target.dataset.id,target.dataset.requestAction,target.dataset.requestAction==='REOPEN'?($('#reopen-reason')?.value||'').trim():'');}catch(e){target.disabled=false;throw e;}return;}
       switch(target.dataset.action){
+        case 'show-register':showRegistration();break;
+        case 'show-login':showLogin({email:$('#register-email')?.value.trim()||''});break;
         case 'new-request':newRequest();break;
         case 'close-modal':closeModal();break;
         case 'new-notice':newNotice();break;
@@ -306,10 +370,11 @@
     }catch(error){toast(error.message,'error');}
   });
   document.addEventListener('submit',async event=>{
-    const form=event.target;if(!['new-request-form','notice-form','person-form','login-form','comment-form'].includes(form.id))return;event.preventDefault();
+    const form=event.target;if(!['new-request-form','notice-form','person-form','login-form','registration-form','comment-form'].includes(form.id))return;event.preventDefault();
     if(form.id==='new-request-form')await submitRequest(form);
     if(form.id==='notice-form')await submitNotice(form);
     if(form.id==='login-form')await login(form);
+    if(form.id==='registration-form')await registerResident(form);
     if(form.id==='person-form')await submitPerson(form);
     if(form.id==='comment-form'){const button=$('button',form);button.disabled=true;try{const comment=$('textarea',form).value.trim();if(!comment)throw new Error('Please enter an update.');await updateRequest(form.dataset.id,'COMMENT',comment);}catch(error){toast(error.message,'error');button.disabled=false;}}
   });

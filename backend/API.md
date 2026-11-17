@@ -24,12 +24,50 @@ The development profile seeds these accounts, all with password `NivasDemo123!`:
 
 These demo accounts are never seeded with the `prod` profile.
 
+## Resident registration and approval
+
+Residents can request an account without being signed in. Fetch `/api/csrf` first, preserve the session cookie, and include its CSRF header on `POST /api/auth/register`:
+
+```json
+{
+  "name": "Aditi Rao",
+  "email": "aditi@example.com",
+  "password": "a-unique-password",
+  "room": "B-204"
+}
+```
+
+Name and room are required and allow 100 characters each. Email is required, validated, trimmed, and normalized to lowercase using `Locale.ROOT`; name and room are also trimmed before validation. Passwords require 12–72 characters and at most 72 UTF-8 bytes, and are stored as BCrypt hashes. Case-insensitive duplicate emails return HTTP 409.
+
+Successful registration returns HTTP 201:
+
+```json
+{
+  "message": "Registration submitted. Your manager must approve your account before you can sign in.",
+  "accountStatus": "PENDING"
+}
+```
+
+The server always creates a `RESIDENT` with status `PENDING`; submitted role or account-status fields cannot grant privileges. Registration does not sign the resident in. Pending and rejected accounts cannot log in or access authenticated endpoints. Incorrect credentials and accounts awaiting approval receive the same generic HTTP 401 login response.
+
+Managers find registrations through `GET /api/users`, whose public user profiles include `accountStatus`. Only a manager can call `PATCH /api/users/{id}/approval` with `{"decision":"APPROVE"}` or `{"decision":"REJECT"}`. The response is the updated public profile, without a password.
+
+| Decision | Required current status | Result |
+|---|---|---|
+| `APPROVE` | `PENDING` or `REJECTED` | `ACTIVE`; the resident can now sign in. |
+| `REJECT` | `PENDING` | `REJECTED`; sign-in stays blocked. |
+
+Reviewing a manager/worker account returns HTTP 400. An invalid state transition returns HTTP 409; an unknown account returns HTTP 404. Decisions are serialized within a transaction so competing reviews cannot silently overwrite each other. This workflow does not send approval emails.
+
+Flyway V2 adds account status with default `ACTIVE`, preserving access for existing users. Accounts created directly by managers, development seeds, and the production bootstrap are also active immediately.
+
 ## Resources
 
 | Method and path | Behavior |
 |---|---|
-| `GET /api/health` | Public health response: `{"application":"nivas","status":"UP","demoAccounts":true}`; demoAccounts is false in production. |
-| `GET /api/me` | Current user's ID, name, email, role, room, specialty, and initials. |
+| `GET /api/health` | Public readiness response: HTTP 503 with `NOT_READY` until startup completes, then HTTP 200 with `UP`; includes `application` and `demoAccounts`. |
+| `POST /api/auth/register` | Public, CSRF-protected resident registration; returns 201 with pending-approval confirmation. |
+| `GET /api/me` | Current user's ID, name, email, role, room, specialty, initials, and account status. |
 | `GET /api/requests` | Bare array. Managers see all, residents see their own, workers see their assigned requests. |
 | `GET /api/requests/{id}` | One request with full activity history, subject to the same access rules. |
 | `POST /api/requests` | Residents/managers create a request; returns 201 and the request. |
@@ -37,6 +75,7 @@ These demo accounts are never seeded with the `prod` profile.
 | `GET /api/workers` | Authenticated worker directory. |
 | `GET /api/users` | Manager-only directory of all users. |
 | `POST /api/users` | Manager-only onboarding; returns 201 and the public profile. |
+| `PATCH /api/users/{id}/approval` | Manager-only resident approval or rejection; returns the updated public profile. |
 | `GET /api/notices` | Announcements, newest first. |
 | `POST /api/notices` | Manager-only announcement creation. |
 
@@ -71,7 +110,7 @@ Request responses contain `id`, `title`, `description`, `category`, `priority`, 
 
 Example PATCH body: `{"action":"ASSIGN","assigneeId":3}`. Comments allow 2,000 characters. Status transitions and audit events run within one transaction; optimistic locking rejects conflicting updates.
 
-New-user body: `name`, `email`, `password`, `role`, optional `room` and `specialty`. Passwords require 12–72 characters and at most 72 UTF-8 bytes; the server stores BCrypt hashes. Roles are `RESIDENT`, `WORKER`, `MANAGER`.
+Manager-created new-user body: `name`, `email`, `password`, `role`, optional `room` and `specialty`. Passwords require 12–72 characters and at most 72 UTF-8 bytes; the server stores BCrypt hashes. Roles are `RESIDENT`, `WORKER`, `MANAGER`. These accounts are created with `accountStatus: ACTIVE`.
 
 New-notice body: `title`, `body`, `tag`. The author and date come from the signed-in user and server clock.
 

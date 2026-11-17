@@ -7,8 +7,7 @@ assignment, comments, and status history.
 
 **[Open the live application](https://nivas-maintenance.onrender.com)**
 
-Sign-in is required. Hosted accounts are created by the property
-manager. The development credentials below are for local use.
+Sign-in is required. Residents can request an account. Manager approval is required before sign-in. The development credentials below are for local use.
 
 ## Workflow
 
@@ -73,7 +72,7 @@ From the `backend` directory:
 mvn clean verify
 ```
 
-The nine integration tests cover authentication, CSRF, role and
+The Nineteen integration tests cover authentication, CSRF, role and
 ownership checks, validation, request transitions, and startup
 readiness. GitHub Actions runs verification on pushes and pull requests.
 
@@ -82,8 +81,7 @@ and HTTP 200 once the application is ready.
 
 ## Scope
 
-This version manages one property per deployment. Managers create
-accounts; self-registration and password-reset screens are not included.
+This version manages one property per deployment. Managers approve resident registrations and create worker accounts. Password-reset screens are not included.
 Sessions are held in one application instance. Images are stored in
 the database and limited to 2 MB per attachment.
 
@@ -92,3 +90,13 @@ the database and limited to 2 MB per attachment.
 - [API reference](backend/API.md)
 - [Deployment and configuration](docs/DEPLOYMENT.md)
 - [Verification](VERIFICATION.md)
+
+## Resident registration
+
+New residents can use **Register as a resident** on the sign-in page.
+Registrations remain **Pending** until a manager approves them under
+**Residents**. Pending or rejected accounts cannot sign in. Managers and
+workers remain under manager-controlled onboarding.
+
+See [Resident registration and approval](docs/REGISTRATION.md) for the
+workflow, migration and verification details.

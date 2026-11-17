@@ -4,6 +4,8 @@ import jakarta.persistence.*;
 import java.time.Instant;
 
 enum Role { MANAGER, RESIDENT, WORKER }
+enum AccountStatus { PENDING, ACTIVE, REJECTED }
+enum ApprovalDecision { APPROVE, REJECT }
 enum Category { PLUMBING, ELECTRICAL, CLEANING, CARPENTRY, OTHER }
 enum Priority { LOW, MEDIUM, HIGH }
 enum RequestStatus { OPEN, ASSIGNED, IN_PROGRESS, AWAITING_CONFIRMATION, RESOLVED }
@@ -16,6 +18,7 @@ class AppUser {
     @Column(nullable=false, unique=true) String email;
     @Column(nullable=false) String password;
     @Enumerated(EnumType.STRING) @Column(nullable=false) Role role;
+    @Enumerated(EnumType.STRING) @Column(nullable=false, length=20) AccountStatus accountStatus=AccountStatus.ACTIVE;
     String room;
     String specialty;
     protected AppUser() {}
@@ -27,6 +30,7 @@ class AppUser {
     public String getEmail() { return email; }
     public String getPassword() { return password; }
     public Role getRole() { return role; }
+    public AccountStatus getAccountStatus() { return accountStatus; }
     public String getRoom() { return room; }
     public String getSpecialty() { return specialty; }
 }
