@@ -1,0 +1,25 @@
+backend/target/
+backend/data/
+.env
+.env.*
+!.env.example
+*.log
+.DS_Store
+.idea/
+*.iml
+.vscode/
+node_modules/
+.openai/state/
+.openai/runtime/
+
+# Local configuration and generated files
+.env
+.env.*
+!.env.example
+backend/data/
+backend/target/
+compose.local.yaml
+dist/
+.openai/
+*.zip
+*.jar

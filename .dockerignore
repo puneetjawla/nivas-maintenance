@@ -1,0 +1,14 @@
+.git
+.github
+.env
+.env.*
+!.env.example
+.openai
+dist
+backend/target
+backend/data
+**/*.log
+**/.DS_Store
+**/node_modules
+work
+output

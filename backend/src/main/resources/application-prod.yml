@@ -1,0 +1,16 @@
+spring:
+  datasource:
+    url: ${DATABASE_URL}
+    username: ${DATABASE_USERNAME}
+    password: ${DATABASE_PASSWORD}
+server:
+  forward-headers-strategy: framework
+  servlet:
+    session:
+      cookie:
+        secure: true
+nivas:
+  bootstrap:
+    manager-email: ${NIVAS_MANAGER_EMAIL:}
+    manager-password: ${NIVAS_MANAGER_PASSWORD:}
+    manager-name: ${NIVAS_MANAGER_NAME:Property Manager}
