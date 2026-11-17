@@ -4,8 +4,12 @@ import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.availability.ApplicationAvailability;
+import org.springframework.boot.availability.AvailabilityChangeEvent;
+import org.springframework.boot.availability.ReadinessState;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.context.ApplicationContext;
 import org.springframework.http.MediaType;
 import org.springframework.mock.web.MockHttpSession;
 import org.springframework.test.context.ActiveProfiles;
@@ -23,6 +27,29 @@ class MaintenanceIntegrationTest {
     @Autowired ObjectMapper json;
     @Autowired UserRepository users;
     @Autowired RequestRepository requests;
+    @Autowired ApplicationContext applicationContext;
+    @Autowired ApplicationAvailability availability;
+
+    @Test void healthOnlySucceedsWhenApplicationIsReady() throws Exception {
+        ReadinessState original=availability.getReadinessState();
+        try {
+            AvailabilityChangeEvent.publish(applicationContext,ReadinessState.REFUSING_TRAFFIC);
+            mvc.perform(get("/api/health"))
+                .andExpect(status().isServiceUnavailable())
+                .andExpect(jsonPath("$.application").value("nivas"))
+                .andExpect(jsonPath("$.status").value("NOT_READY"))
+                .andExpect(jsonPath("$.demoAccounts").value(true));
+
+            AvailabilityChangeEvent.publish(applicationContext,ReadinessState.ACCEPTING_TRAFFIC);
+            mvc.perform(get("/api/health"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.application").value("nivas"))
+                .andExpect(jsonPath("$.status").value("UP"))
+                .andExpect(jsonPath("$.demoAccounts").value(true));
+        } finally {
+            AvailabilityChangeEvent.publish(applicationContext,original);
+        }
+    }
 
     @Test void authenticationAndCsrfAreRequired() throws Exception {
         mvc.perform(get("/api/health")).andExpect(status().isOk()).andExpect(jsonPath("$.application").value("nivas"));

@@ -1,7 +1,10 @@
 package com.nivas.maintenance;
 
 import jakarta.validation.Valid;
+import org.springframework.boot.availability.ApplicationAvailability;
+import org.springframework.boot.availability.ReadinessState;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 import org.springframework.core.env.Environment;
 import org.springframework.core.env.Profiles;
 import org.springframework.security.core.Authentication;
@@ -22,12 +25,15 @@ class ApiController {
     private final NoticeRepository notices;
     private final PasswordEncoder passwords;
     private final Environment environment;
-    ApiController(RequestService service,UserRepository users,NoticeRepository notices,PasswordEncoder passwords,Environment environment) {
-        this.service=service; this.users=users; this.notices=notices; this.passwords=passwords; this.environment=environment;
+    private final ApplicationAvailability availability;
+    ApiController(RequestService service,UserRepository users,NoticeRepository notices,PasswordEncoder passwords,Environment environment,ApplicationAvailability availability) {
+        this.service=service; this.users=users; this.notices=notices; this.passwords=passwords; this.environment=environment; this.availability=availability;
     }
-    @GetMapping("/health") Map<String,Object> health() {
+    @GetMapping("/health") ResponseEntity<Map<String,Object>> health() {
         boolean demo=environment.acceptsProfiles(Profiles.of("(dev | test) & !prod"));
-        return Map.of("application","nivas","status","UP","demoAccounts",demo);
+        boolean ready=availability.getReadinessState()==ReadinessState.ACCEPTING_TRAFFIC;
+        return ResponseEntity.status(ready?HttpStatus.OK:HttpStatus.SERVICE_UNAVAILABLE)
+            .body(Map.of("application","nivas","status",ready?"UP":"NOT_READY","demoAccounts",demo));
     }
     @GetMapping("/csrf") Map<String,String> csrf(CsrfToken token) { return Map.of("token",token.getToken(),"headerName",token.getHeaderName()); }
     @GetMapping("/me") UserView me(Authentication auth) { return UserView.from(service.person(auth.getName())); }
